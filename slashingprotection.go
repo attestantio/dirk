@@ -14,6 +14,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -164,10 +165,8 @@ func importSlashingProtection(ctx context.Context) int {
 	return 0
 }
 
-// storeSlashingProtection updates the slashing protection database.
-func storeSlashingProtection(ctx context.Context, protection *SlashingProtection) error {
-	zerolog.SetGlobalLevel(zerolog.Disabled)
-	// Confirm format and metadata.
+// checkSlashingProtectionMetadata confirms the format and metadata of slashing protection to import.
+func checkSlashingProtectionMetadata(protection *SlashingProtection) error {
 	if protection == nil {
 		return errors.New("slashing protection missing")
 	}
@@ -187,8 +186,20 @@ func storeSlashingProtection(ctx context.Context, protection *SlashingProtection
 	if len(genesisValidatorsRoot) != 32 {
 		return errors.New("genesis-validators-root must be 32 bytes")
 	}
-	if viper.GetString("genesis-validators-root") != protection.Metadata.GenesisValidatorsRoot {
+	// Compare the roots as bytes, so that the case of the hex digits and the 0x prefix do not matter.
+	importGenesisValidatorsRoot, err := hex.DecodeString(strings.TrimPrefix(protection.Metadata.GenesisValidatorsRoot, "0x"))
+	if err != nil || !bytes.Equal(genesisValidatorsRoot, importGenesisValidatorsRoot) {
 		return fmt.Errorf("genesis validators root incorrect; expected %s, found %s", viper.GetString("genesis-validators-root"), protection.Metadata.GenesisValidatorsRoot)
+	}
+
+	return nil
+}
+
+// storeSlashingProtection updates the slashing protection database.
+func storeSlashingProtection(ctx context.Context, protection *SlashingProtection) error {
+	zerolog.SetGlobalLevel(zerolog.Disabled)
+	if err := checkSlashingProtectionMetadata(protection); err != nil {
+		return err
 	}
 
 	rulesSvc, err := initRules(ctx)

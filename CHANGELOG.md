@@ -2,6 +2,7 @@
   - support CIDR ranges in `server.rules.admin-ips`, in addition to individual IP addresses
   - fix account manager completed metric OnGenerate error
   - import latest go-eth2-wallet-store-s3 to enable force-path-style on S3 
+  - compare the genesis validators root of imported slashing protection as bytes
 
 # Version 1.2.1
   - run slashing protection database garbage collection periodically
