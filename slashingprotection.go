@@ -14,6 +14,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -187,7 +188,9 @@ func storeSlashingProtection(ctx context.Context, protection *SlashingProtection
 	if len(genesisValidatorsRoot) != 32 {
 		return errors.New("genesis-validators-root must be 32 bytes")
 	}
-	if viper.GetString("genesis-validators-root") != protection.Metadata.GenesisValidatorsRoot {
+	// Compare the roots as bytes, so that the case of the hex digits and the 0x prefix do not matter.
+	importGenesisValidatorsRoot, err := hex.DecodeString(strings.TrimPrefix(protection.Metadata.GenesisValidatorsRoot, "0x"))
+	if err != nil || !bytes.Equal(genesisValidatorsRoot, importGenesisValidatorsRoot) {
 		return fmt.Errorf("genesis validators root incorrect; expected %s, found %s", viper.GetString("genesis-validators-root"), protection.Metadata.GenesisValidatorsRoot)
 	}
 
