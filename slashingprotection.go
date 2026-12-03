@@ -244,17 +244,19 @@ func storeSlashingProtection(ctx context.Context, protection *SlashingProtection
 
 		existingKeyProtection, exists := existingProtection[key]
 		if exists {
-			// We already have an entry; only add this if it contains newer data.
-			if existingKeyProtection.HighestAttestedSourceEpoch <= keyProtection.HighestAttestedSourceEpoch &&
-				existingKeyProtection.HighestAttestedTargetEpoch <= keyProtection.HighestAttestedTargetEpoch &&
-				existingKeyProtection.HighestProposedSlot <= keyProtection.HighestProposedSlot {
-				protectionMap[key] = keyProtection
-			} else {
-				fmt.Fprintf(os.Stdout, "Existing entry for public key %#x contains newer data; not importing\n", key)
+			// We already have an entry; keep the highest value of each field, so that
+			// the import never lowers an existing value and never drops a newer imported one.
+			if existingKeyProtection.HighestAttestedSourceEpoch > keyProtection.HighestAttestedSourceEpoch {
+				keyProtection.HighestAttestedSourceEpoch = existingKeyProtection.HighestAttestedSourceEpoch
 			}
-		} else {
-			protectionMap[key] = keyProtection
+			if existingKeyProtection.HighestAttestedTargetEpoch > keyProtection.HighestAttestedTargetEpoch {
+				keyProtection.HighestAttestedTargetEpoch = existingKeyProtection.HighestAttestedTargetEpoch
+			}
+			if existingKeyProtection.HighestProposedSlot > keyProtection.HighestProposedSlot {
+				keyProtection.HighestProposedSlot = existingKeyProtection.HighestProposedSlot
+			}
 		}
+		protectionMap[key] = keyProtection
 	}
 	if err := rulesSvc.ImportSlashingProtection(ctx, protectionMap); err != nil {
 		return errors.Wrap(err, "failed to obtain slashing protection")
